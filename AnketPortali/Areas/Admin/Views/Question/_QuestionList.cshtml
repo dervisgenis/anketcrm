@@ -1,0 +1,63 @@
+@model List<Question>
+
+@if (!Model.Any())
+{
+    <div class="panel">
+        <div class="panel-body text-center text-secondary py-5">
+            <i class="bi bi-patch-question fs-1"></i>
+            <p class="mt-2 mb-0">Bu ankete henüz soru eklenmemiş.<br />Soldaki formu kullanarak ilk sorunuzu ekleyin.</p>
+        </div>
+    </div>
+}
+
+<div class="small text-secondary mb-2">@Model.Count soru</div>
+
+@foreach (var q in Model)
+{
+    <div class="question-card" data-id="@q.Id">
+        <div class="d-flex gap-3">
+            <div class="question-no">@q.OrderNo</div>
+            <div class="flex-grow-1">
+                <div class="d-flex justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold">@q.Text</div>
+                        <div class="small text-secondary mt-1">
+                            <i class="bi @q.Type.ToIcon()"></i> @q.Type.ToDisplayName()
+                            · <span class="js-required-label">@(q.IsRequired ? "Zorunlu" : "İsteğe bağlı")</span>
+                            · @q.Answers.Select(a => a.SurveyResponseId).Distinct().Count() yanıt
+                        </div>
+                    </div>
+                    <div class="text-nowrap">
+                        <button class="btn btn-sm btn-light js-toggle-required" title="Zorunluluğu değiştir">
+                            <i class="bi @(q.IsRequired ? "bi-asterisk text-danger" : "bi-asterisk")"></i>
+                        </button>
+                        <button class="btn btn-sm btn-light text-danger js-delete-question" title="Soruyu sil"><i class="bi bi-trash"></i></button>
+                    </div>
+                </div>
+
+                @if (q.Type != QuestionType.Text)
+                {
+                    <ul class="option-list">
+                        @foreach (var o in q.Options)
+                        {
+                            <li data-option-id="@o.Id">
+                                <i class="bi @(q.Type == QuestionType.SingleChoice ? "bi-circle" : "bi-square")"></i>
+                                <span class="flex-grow-1">@o.Text</span>
+                                <span class="small text-secondary me-2">@o.Answers.Count seçim</span>
+                                <button class="btn btn-link btn-sm text-danger p-0 js-delete-option" title="Seçeneği sil"><i class="bi bi-x-lg"></i></button>
+                            </li>
+                        }
+                    </ul>
+                    <div class="input-group input-group-sm mt-2 add-option">
+                        <input type="text" class="form-control js-option-input" maxlength="250" placeholder="Yeni seçenek ekle..." />
+                        <button class="btn btn-outline-primary js-add-option" type="button"><i class="bi bi-plus-lg"></i> Ekle</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-input-preview">Katılımcı buraya serbest metin yazacak...</div>
+                }
+            </div>
+        </div>
+    </div>
+}

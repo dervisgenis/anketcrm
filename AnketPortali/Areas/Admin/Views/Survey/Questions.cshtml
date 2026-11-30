@@ -1,0 +1,86 @@
+@model SurveyQuestionsViewModel
+@{
+    ViewData["Title"] = "Soru Yönetimi";
+    ViewData["Subtitle"] = Model.SurveyTitle;
+}
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <span class="badge text-bg-light border">@Model.CategoryName</span>
+    @if (Model.IsActive)
+    {
+        <span class="badge text-bg-success-soft">Yayında</span>
+    }
+    else
+    {
+        <span class="badge text-bg-secondary-soft">Taslak</span>
+    }
+    <span class="badge text-bg-light border"><i class="bi bi-people"></i> @Model.ResponseCount yanıt</span>
+    <div class="ms-auto d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.SurveyId" class="btn btn-sm btn-light"><i class="bi bi-pencil"></i> Anket Bilgileri</a>
+        <a asp-action="Results" asp-route-id="@Model.SurveyId" class="btn btn-sm btn-light"><i class="bi bi-bar-chart"></i> Sonuçlar</a>
+    </div>
+</div>
+
+@if (Model.ResponseCount > 0)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-exclamation-triangle"></i>
+        Bu ankete yanıt verilmiş. Soru veya seçenek silerseniz ilgili yanıtlar da silinir.
+    </div>
+}
+
+<div class="row g-4" id="questionPage"
+     data-survey-id="@Model.SurveyId"
+     data-url-list="@Url.Action("List", "Question")"
+     data-url-add="@Url.Action("Add", "Question")"
+     data-url-delete="@Url.Action("Delete", "Question")"
+     data-url-toggle-required="@Url.Action("ToggleRequired", "Question")"
+     data-url-add-option="@Url.Action("AddOption", "Question")"
+     data-url-delete-option="@Url.Action("DeleteOption", "Question")">
+
+    <!-- Soru ekleme formu -->
+    <div class="col-lg-5 col-xl-4">
+        <div class="panel sticky-lg-top" style="top:90px">
+            <div class="panel-header"><h2><i class="bi bi-plus-circle"></i> Yeni Soru</h2></div>
+            <form class="panel-body" id="questionForm" novalidate>
+                <div class="mb-3">
+                    <label class="form-label" for="qText">Soru Metni <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="qText" rows="3" maxlength="500" placeholder="Örn: Hizmetimizi nasıl değerlendirirsiniz?"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Soru Tipi</label>
+                    <div class="type-picker">
+                        <input type="radio" class="btn-check" name="qType" id="qType1" value="1" checked>
+                        <label class="btn" for="qType1"><i class="bi bi-record-circle"></i><span>Tek Seçim</span></label>
+
+                        <input type="radio" class="btn-check" name="qType" id="qType2" value="2">
+                        <label class="btn" for="qType2"><i class="bi bi-check2-square"></i><span>Çoklu Seçim</span></label>
+
+                        <input type="radio" class="btn-check" name="qType" id="qType3" value="3">
+                        <label class="btn" for="qType3"><i class="bi bi-textarea-t"></i><span>Açık Uçlu</span></label>
+                    </div>
+                </div>
+                <div class="mb-3" id="optionsGroup">
+                    <label class="form-label" for="qOptions">Seçenekler <span class="text-secondary small">(her satıra bir seçenek)</span></label>
+                    <textarea class="form-control" id="qOptions" rows="5" placeholder="Çok iyi&#10;İyi&#10;Orta&#10;Kötü"></textarea>
+                </div>
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="qRequired" checked>
+                    <label class="form-check-label" for="qRequired">Yanıtlanması zorunlu</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="btnAddQuestion"><i class="bi bi-plus-lg"></i> Soruyu Ekle</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Soru listesi (AJAX ile yüklenir) -->
+    <div class="col-lg-7 col-xl-8">
+        <div id="questionList">
+            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin/question.js" asp-append-version="true"></script>
+}
