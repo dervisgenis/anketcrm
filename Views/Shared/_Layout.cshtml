@@ -1,0 +1,142 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Active(string name) => controller == name ? "active" : "";
+    var isLoggedIn = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] | AnketPortalı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <nav class="navbar navbar-expand-lg site-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand brand" asp-area="" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark"><i class="bi bi-ui-checks"></i></span> AnketPortalı
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link @Active("Home")" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Survey")" asp-area="" asp-controller="Survey" asp-action="Index">Anketler</a></li>
+                    @if (isLoggedIn)
+                    {
+                        <li class="nav-item"><a class="nav-link @Active("MySurvey")" asp-area="" asp-controller="MySurvey" asp-action="Index">Anketlerim</a></li>
+                    }
+                </ul>
+                <ul class="navbar-nav align-items-lg-center gap-2">
+                    @if (isLoggedIn)
+                    {
+                        <li class="nav-item">
+                            <a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="MySurvey" asp-action="Create">
+                                <i class="bi bi-plus-lg"></i> Yeni Anket
+                            </a>
+                        </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                                <i class="bi bi-person-circle"></i> @User.GetFullName()
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @if (User.CanUsePanel())
+                                {
+                                    <li>
+                                        <a class="dropdown-item" asp-area="Admin" asp-controller="Home" asp-action="Index">
+                                            <i class="bi bi-speedometer2"></i> Yönetim Paneli
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                }
+                                <li><a class="dropdown-item" asp-area="" asp-controller="MySurvey" asp-action="Index"><i class="bi bi-clipboard-data"></i> Anketlerim</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Profile"><i class="bi bi-person"></i> Profilim</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key"></i> Şifre Değiştir</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+                                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Çıkış Yap</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login">Giriş Yap</a></li>
+                        <li class="nav-item"><a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Account" asp-action="Register">Ücretsiz Üye Ol</a></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow-1">
+        @if (TempData["Success"] is string success)
+        {
+            <div class="container mt-3">
+                <div class="alert alert-success alert-dismissible fade show">
+                    <i class="bi bi-check-circle"></i> @success
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            </div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer mt-5">
+        <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 py-4">
+            <span>&copy; @DateTime.Now.Year AnketPortalı — Fikirleri topla, kararları veriye dayandır.</span>
+            <span class="text-secondary">İnternet Programcılığı I Proje Ödevi</span>
+        </div>
+    </footer>
+
+    <!-- AJAX istekleri için anti-forgery token -->
+    <form id="antiForgeryForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ================= AJAX ORTAK AYARLARI =================
+
+        // Her AJAX isteğine anti-forgery token'ı başlık olarak ekle
+        $.ajaxSetup({
+            headers: {
+                'RequestVerificationToken': $('#antiForgeryForm input[name="__RequestVerificationToken"]').val()
+            }
+        });
+
+        // Sağ altta bildirim gösterir. type: success | danger | warning
+        function showToast(message, type) {
+            type = type || 'success';
+            const $toast = $(`
+                <div class="toast align-items-center text-bg-${type} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body"></div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>`);
+            $toast.find('.toast-body').text(message);
+            $('#toastContainer').append($toast);
+            $toast.on('hidden.bs.toast', function () { $toast.remove(); });
+            new bootstrap.Toast($toast[0], { delay: 3500 }).show();
+        }
+
+        // Controller'dan dönen { success, message } cevabını bildirim olarak gösterir
+        function handleResult(res) {
+            showToast(res.message, res.success ? 'success' : 'danger');
+            return res.success;
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

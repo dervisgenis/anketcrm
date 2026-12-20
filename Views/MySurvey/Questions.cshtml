@@ -1,0 +1,207 @@
+@model SurveyQuestionsViewModel
+@{
+    ViewData["Title"] = "Soru Yönetimi";
+}
+
+<section class="container py-5">
+<a asp-action="Index" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Anketlerim</a>
+<h1 class="fw-bold mt-2 mb-3">@Model.SurveyTitle</h1>
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <span class="badge text-bg-light border">@Model.CategoryName</span>
+    @if (Model.IsActive)
+    {
+        <span class="badge text-bg-success-soft">Yayında</span>
+    }
+    else
+    {
+        <span class="badge text-bg-secondary-soft">Taslak</span>
+    }
+    <span class="badge text-bg-light border"><i class="bi bi-people"></i> @Model.ResponseCount yanıt</span>
+    <div class="ms-auto d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.SurveyId" class="btn btn-sm btn-light border"><i class="bi bi-pencil"></i> Anket Bilgileri</a>
+        <a asp-action="Results" asp-route-id="@Model.SurveyId" class="btn btn-sm btn-light border"><i class="bi bi-bar-chart"></i> Sonuçlar</a>
+    </div>
+</div>
+
+@if (Model.ResponseCount > 0)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-exclamation-triangle"></i>
+        Bu ankete yanıt verilmiş. Soru veya seçenek silerseniz ilgili yanıtlar da silinir.
+    </div>
+}
+
+<div class="row g-4" id="questionPage">
+
+    <!-- Soru ekleme formu -->
+    <div class="col-lg-5 col-xl-4">
+        <div class="panel sticky-lg-top" style="top:90px">
+            <div class="panel-header"><h2><i class="bi bi-plus-circle"></i> Yeni Soru</h2></div>
+            <form class="panel-body" id="questionForm" novalidate>
+                <div class="mb-3">
+                    <label class="form-label" for="qText">Soru Metni <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="qText" rows="3" maxlength="500" placeholder="Örn: Hizmetimizi nasıl değerlendirirsiniz?"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Soru Tipi</label>
+                    <div class="type-picker">
+                        <input type="radio" class="btn-check" name="qType" id="qType1" value="1" checked>
+                        <label class="btn" for="qType1"><i class="bi bi-record-circle"></i><span>Tek Seçim</span></label>
+
+                        <input type="radio" class="btn-check" name="qType" id="qType2" value="2">
+                        <label class="btn" for="qType2"><i class="bi bi-check2-square"></i><span>Çoklu Seçim</span></label>
+
+                        <input type="radio" class="btn-check" name="qType" id="qType3" value="3">
+                        <label class="btn" for="qType3"><i class="bi bi-textarea-t"></i><span>Açık Uçlu</span></label>
+                    </div>
+                </div>
+                <div class="mb-3" id="optionsGroup">
+                    <label class="form-label" for="qOptions">Seçenekler <span class="text-secondary small">(her satıra bir seçenek)</span></label>
+                    <textarea class="form-control" id="qOptions" rows="5" placeholder="Çok iyi&#10;İyi&#10;Orta&#10;Kötü"></textarea>
+                </div>
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="qRequired" checked>
+                    <label class="form-check-label" for="qRequired">Yanıtlanması zorunlu</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="btnAddQuestion"><i class="bi bi-plus-lg"></i> Soruyu Ekle</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Soru listesi (AJAX ile yüklenir) -->
+    <div class="col-lg-7 col-xl-8">
+        <div id="questionList">
+            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        </div>
+    </div>
+</div>
+
+</section>
+
+@section Scripts {
+    <script>
+        // ============ SORU YÖNETİMİ – AJAX İŞLEMLERİ ============
+        // Controller: Controllers/MySurveyController.cs
+        $(function () {
+            const surveyId = @Model.SurveyId;
+            const $list = $('#questionList');
+
+            // 1) LİSTELE  →  MySurveyController.QuestionList(surveyId)
+            //    Bu istek JSON değil, partial view'dan (_QuestionList.cshtml) hazır HTML döner
+            function loadQuestions() {
+                $.ajax({
+                    url: '@Url.Action("QuestionList", "MySurvey")',
+                    type: 'GET',
+                    data: { surveyId: surveyId },
+                    success: function (html) {
+                        $list.html(html);
+                    }
+                });
+            }
+
+            // Soru tipi "Açık uçlu" seçilirse seçenek alanını gizle
+            $('input[name="qType"]').on('change', function () {
+                $('#optionsGroup').toggle($(this).val() !== '3');
+            });
+
+            // 2) SORU EKLE  →  MySurveyController.AddQuestion(model)
+            $('#questionForm').on('submit', function (e) {
+                e.preventDefault();
+                const text = $('#qText').val().trim();
+                if (!text) {
+                    showToast('Soru metni boş olamaz.', 'warning');
+                    return;
+                }
+
+                $.ajax({
+                    url: '@Url.Action("AddQuestion", "MySurvey")',
+                    type: 'POST',
+                    data: {
+                        SurveyId: surveyId,
+                        Text: text,
+                        Type: $('input[name="qType"]:checked').val(),
+                        IsRequired: $('#qRequired').is(':checked'),
+                        OptionsText: $('#qOptions').val()
+                    },
+                    success: function (res) {
+                        if (handleResult(res)) {
+                            $('#qText').val('');
+                            $('#qOptions').val('');
+                            loadQuestions();
+                        }
+                    }
+                });
+            });
+
+            // 3) SORU SİL  →  MySurveyController.DeleteQuestion(id)
+            $list.on('click', '.js-delete-question', function () {
+                const $card = $(this).closest('.question-card');
+                if (!confirm('Bu soru ve verilen tüm cevapları silinecek. Devam edilsin mi?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("DeleteQuestion", "MySurvey")',
+                    type: 'POST',
+                    data: { id: $card.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) loadQuestions();
+                    }
+                });
+            });
+
+            // 4) ZORUNLU / İSTEĞE BAĞLI  →  MySurveyController.ToggleRequired(id)
+            $list.on('click', '.js-toggle-required', function () {
+                $.ajax({
+                    url: '@Url.Action("ToggleRequired", "MySurvey")',
+                    type: 'POST',
+                    data: { id: $(this).closest('.question-card').data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) loadQuestions();
+                    }
+                });
+            });
+
+            // 5) SEÇENEK EKLE  →  MySurveyController.AddOption(model)
+            function addOption($card) {
+                const text = $card.find('.js-option-input').val().trim();
+                if (!text) return;
+
+                $.ajax({
+                    url: '@Url.Action("AddOption", "MySurvey")',
+                    type: 'POST',
+                    data: { QuestionId: $card.data('id'), Text: text },
+                    success: function (res) {
+                        if (handleResult(res)) loadQuestions();
+                    }
+                });
+            }
+
+            $list.on('click', '.js-add-option', function () {
+                addOption($(this).closest('.question-card'));
+            });
+
+            $list.on('keydown', '.js-option-input', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addOption($(this).closest('.question-card'));
+                }
+            });
+
+            // 6) SEÇENEK SİL  →  MySurveyController.DeleteOption(id)
+            $list.on('click', '.js-delete-option', function () {
+                const $li = $(this).closest('li');
+                $.ajax({
+                    url: '@Url.Action("DeleteOption", "MySurvey")',
+                    type: 'POST',
+                    data: { id: $li.data('option-id') },
+                    success: function (res) {
+                        if (handleResult(res)) $li.fadeOut(200, function () { $li.remove(); });
+                    }
+                });
+            });
+
+            // Sayfa açılınca soruları yükle
+            loadQuestions();
+        });
+    </script>
+}

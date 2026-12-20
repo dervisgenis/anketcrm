@@ -1,0 +1,202 @@
+@{
+    ViewData["Title"] = "Kategoriler";
+    ViewData["Subtitle"] = "Tüm işlemler sayfa yenilenmeden AJAX ile yapılır";
+}
+
+<div class="panel" id="categoryPage">
+    <div class="panel-header">
+        <div class="d-flex gap-2 align-items-center">
+            <h2 class="mb-0">Kategori Listesi</h2>
+            <span class="badge text-bg-light border" id="categoryCount">0</span>
+        </div>
+        <div class="d-flex gap-2">
+            <input type="search" class="form-control form-control-sm" id="categorySearch" placeholder="Ara..." style="max-width:200px" />
+            <button class="btn btn-primary btn-sm text-nowrap" id="btnNewCategory"><i class="bi bi-plus-lg"></i> Yeni Kategori</button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>Kategori</th>
+                    <th class="text-center">Anket</th>
+                    <th>Durum</th>
+                    <th>Oluşturulma</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody id="categoryTableBody">
+                <tr><td colspan="5" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div> Yükleniyor...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Ekle / Düzenle modalı -->
+<div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="categoryForm" novalidate>
+            <div class="modal-header">
+                <h5 class="modal-title" id="categoryModalTitle">Yeni Kategori</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="cId" value="0" />
+                <div class="mb-3">
+                    <label class="form-label" for="cName">Kategori Adı <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="cName" maxlength="100" required />
+                    <div class="invalid-feedback">Kategori adı zorunludur.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="cDescription">Açıklama</label>
+                    <textarea class="form-control" id="cDescription" rows="3" maxlength="500"></textarea>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="cIsActive" checked />
+                    <label class="form-check-label" for="cIsActive">Aktif (anket oluştururken seçilebilir)</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" id="btnSaveCategory">Kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ============ KATEGORİ YÖNETİMİ – AJAX İŞLEMLERİ ============
+        // Controller: Areas/Admin/Controllers/CategoryController.cs
+        $(function () {
+            const modal = new bootstrap.Modal('#categoryModal');
+            let categories = [];
+
+            // 1) LİSTELE  →  CategoryController.GetAll()  (JSON döner)
+            function loadCategories() {
+                $.ajax({
+                    url: '@Url.Action("GetAll", "Category")',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function (data) {
+                        categories = data;
+                        renderTable();
+                    }
+                });
+            }
+
+            // Gelen listeyi tabloya çizer (arama kutusu da burada uygulanır)
+            function renderTable() {
+                const term = ($('#categorySearch').val() || '').toLocaleLowerCase('tr');
+                const list = categories.filter(c => c.name.toLocaleLowerCase('tr').includes(term));
+                $('#categoryCount').text(list.length);
+
+                if (list.length === 0) {
+                    $('#categoryTableBody').html('<tr><td colspan="5" class="text-center text-secondary py-4">Kayıt bulunamadı.</td></tr>');
+                    return;
+                }
+
+                let rows = '';
+                list.forEach(function (c) {
+                    rows += `
+                        <tr data-id="${c.id}">
+                            <td>
+                                <div class="fw-semibold">${escapeHtml(c.name)}</div>
+                                <div class="small text-secondary">${escapeHtml(c.description || '—')}</div>
+                            </td>
+                            <td class="text-center">${c.surveyCount}</td>
+                            <td>${c.isActive
+                                ? '<span class="badge text-bg-success-soft">Aktif</span>'
+                                : '<span class="badge text-bg-secondary-soft">Pasif</span>'}</td>
+                            <td>${c.createdAt}</td>
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-sm btn-light js-edit" title="Düzenle"><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-sm btn-light text-danger js-delete" title="Sil"><i class="bi bi-trash"></i></button>
+                            </td>
+                        </tr>`;
+                });
+                $('#categoryTableBody').html(rows);
+            }
+
+            function openModal(title, item) {
+                $('#categoryModalTitle').text(title);
+                $('#cId').val(item ? item.id : 0);
+                $('#cName').val(item ? item.name : '').removeClass('is-invalid');
+                $('#cDescription').val(item ? (item.description || '') : '');
+                $('#cIsActive').prop('checked', item ? item.isActive : true);
+                modal.show();
+            }
+
+            // Arama kutusu: sunucuya gitmeden, gelen listeyi filtreler
+            $('#categorySearch').on('input', renderTable);
+
+            // Yeni kategori: boş modal aç
+            $('#btnNewCategory').on('click', function () {
+                openModal('Yeni Kategori', null);
+            });
+
+            // 2) DÜZENLEMEK İÇİN GETİR  →  CategoryController.Get(id)
+            $('#categoryTableBody').on('click', '.js-edit', function () {
+                const id = $(this).closest('tr').data('id');
+                $.ajax({
+                    url: '@Url.Action("Get", "Category")',
+                    type: 'GET',
+                    data: { id: id },
+                    dataType: 'json',
+                    success: function (res) {
+                        if (!res.success) return handleResult(res);
+                        openModal('Kategoriyi Düzenle', res.data);
+                    }
+                });
+            });
+
+            // 3) KAYDET (ekle veya güncelle)  →  CategoryController.Save(model)
+            $('#categoryForm').on('submit', function (e) {
+                e.preventDefault();                       // sayfanın yenilenmesini engelle
+                const name = $('#cName').val().trim();
+                if (!name) {
+                    $('#cName').addClass('is-invalid');
+                    return;
+                }
+
+                $.ajax({
+                    url: '@Url.Action("Save", "Category")',
+                    type: 'POST',
+                    data: {
+                        Id: $('#cId').val(),
+                        Name: name,
+                        Description: $('#cDescription').val(),
+                        IsActive: $('#cIsActive').is(':checked')
+                    },
+                    success: function (res) {
+                        if (handleResult(res)) {
+                            modal.hide();
+                            loadCategories();             // tabloyu yenile
+                        }
+                    }
+                });
+            });
+
+            // 4) SİL  →  CategoryController.Delete(id)
+            $('#categoryTableBody').on('click', '.js-delete', function () {
+                const $row = $(this).closest('tr');
+                const name = $row.find('.fw-semibold').text();
+                if (!confirm('"' + name + '" kategorisi silinsin mi?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "Category")',
+                    type: 'POST',
+                    data: { id: $row.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) {
+                            $row.fadeOut(250, loadCategories);
+                        }
+                    }
+                });
+            });
+
+            // Sayfa açılınca listeyi yükle
+            loadCategories();
+        });
+    </script>
+}

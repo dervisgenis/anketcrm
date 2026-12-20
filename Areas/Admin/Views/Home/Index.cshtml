@@ -1,0 +1,210 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Gösterge Paneli";
+    ViewData["Subtitle"] = "Sistemin genel durumu";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-clipboard-data"></i></div>
+            <div>
+                <div class="stat-label">Toplam Anket</div>
+                <div class="stat-value" id="liveSurveyCount">@Model.SurveyCount</div>
+                <div class="stat-sub">@Model.ActiveSurveyCount yayında</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-success-subtle text-success"><i class="bi bi-chat-square-text"></i></div>
+            <div>
+                <div class="stat-label">Toplam Yanıt</div>
+                <div class="stat-value" id="liveResponseCount">@Model.ResponseCount</div>
+                <div class="stat-sub">Bugün <span id="liveTodayCount">@Model.TodayResponseCount</span> yeni</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-warning-subtle text-warning"><i class="bi bi-people"></i></div>
+            <div>
+                <div class="stat-label">Kullanıcı</div>
+                <div class="stat-value" id="liveUserCount">@Model.UserCount</div>
+                <div class="stat-sub">Kayıtlı hesap</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-info-subtle text-info"><i class="bi bi-tags"></i></div>
+            <div>
+                <div class="stat-label">Kategori</div>
+                <div class="stat-value">@Model.CategoryCount</div>
+                <div class="stat-sub">Anket kategorisi</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="panel h-100">
+            <div class="panel-header"><h2>Son 7 Gün Yanıt Sayısı</h2></div>
+            <div class="panel-body"><canvas id="responsesChart" height="110"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel h-100">
+            <div class="panel-header"><h2>Kategorilere Göre Anketler</h2></div>
+            <div class="panel-body"><canvas id="categoryChart" height="220"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Son Eklenen Anketler</h2>
+                <a asp-controller="Survey" asp-action="Index" class="btn btn-sm btn-light">Tümü</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table admin-table mb-0">
+                    <thead>
+                        <tr><th>Anket</th><th>Kategori</th><th class="text-center">Soru</th><th class="text-center">Yanıt</th><th>Durum</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model.RecentSurveys)
+                        {
+                            <tr>
+                                <td>
+                                    <a asp-controller="Survey" asp-action="Results" asp-route-id="@s.Id" class="fw-semibold text-decoration-none">@s.Title</a>
+                                    <div class="small text-secondary">@s.OwnerName · @s.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                </td>
+                                <td>@s.CategoryName</td>
+                                <td class="text-center">@s.QuestionCount</td>
+                                <td class="text-center">@s.ResponseCount</td>
+                                <td>
+                                    @if (s.IsActive)
+                                    {
+                                        <span class="badge text-bg-success-soft">Yayında</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary-soft">Taslak</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.RecentSurveys.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-secondary py-4">Henüz anket yok.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel">
+            <div class="panel-header"><h2>Son Yanıtlar</h2><span class="badge text-bg-success-soft"><i class="bi bi-broadcast"></i> Canlı</span></div>
+            <ul class="activity-list" id="recentResponses">
+                @foreach (var r in Model.RecentResponses)
+                {
+                    <li>
+                        <span class="activity-dot"></span>
+                        <div>
+                            <div class="fw-semibold">@r.UserName</div>
+                            <div class="small text-secondary">"@r.SurveyTitle" anketini yanıtladı</div>
+                            <div class="small text-secondary">@r.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div>
+                        </div>
+                    </li>
+                }
+                @if (!Model.RecentResponses.Any())
+                {
+                    <li class="text-secondary">Henüz yanıt yok.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        const font = { family: "'Plus Jakarta Sans', sans-serif" };
+        Chart.defaults.font.family = font.family;
+
+        const responsesChart = new Chart(document.getElementById('responsesChart'), {
+            type: 'bar',
+            data: {
+                labels: @Json.Serialize(Model.ChartDays),
+                datasets: [{
+                    label: 'Yanıt',
+                    data: @Json.Serialize(Model.ChartResponseCounts),
+                    backgroundColor: '#4f46e5',
+                    borderRadius: 6,
+                    maxBarThickness: 38
+                }]
+            },
+            options: {
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }
+            }
+        });
+
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: {
+                labels: @Json.Serialize(Model.CategoryNames),
+                datasets: [{
+                    data: @Json.Serialize(Model.CategorySurveyCounts),
+                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#64748b']
+                }]
+            },
+            options: { plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+        });
+        // ================= SIGNALR – CANLI GÜNCELLEME =================
+        // adminHub bağlantısı _AdminLayout.cshtml içinde kuruluyor; burada sadece
+        // bu sayfaya özel dinleyiciler ekleniyor.
+
+        // Sayacı 1 artır ve kısa süre vurgula
+        function increase(selector) {
+            const $el = $(selector);
+            $el.text(parseInt($el.text(), 10) + 1).addClass('flash');
+            setTimeout(function () { $el.removeClass('flash'); }, 1200);
+        }
+
+        // Yeni yanıt: sayaçlar, bugünün grafiği ve "Son Yanıtlar" listesi güncellenir
+        adminHub.on('NewResponse', function (data) {
+            increase('#liveResponseCount');
+            increase('#liveTodayCount');
+
+            const bars = responsesChart.data.datasets[0].data;
+            bars[bars.length - 1] = bars[bars.length - 1] + 1;   // son çubuk = bugün
+            responsesChart.update();
+
+            $('#recentResponses').prepend(`
+                <li class="flash">
+                    <span class="activity-dot"></span>
+                    <div>
+                        <div class="fw-semibold">${escapeHtml(data.userName)}</div>
+                        <div class="small text-secondary">"${escapeHtml(data.surveyTitle)}" anketini yanıtladı</div>
+                        <div class="small text-secondary">${data.time}</div>
+                    </div>
+                </li>`);
+            $('#recentResponses li').slice(6).remove();
+        });
+
+        // Yeni üye
+        adminHub.on('NewUser', function () {
+            increase('#liveUserCount');
+        });
+
+        // Yeni anket
+        adminHub.on('NewSurvey', function () {
+            increase('#liveSurveyCount');
+        });
+    </script>
+}

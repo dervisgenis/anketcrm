@@ -1,0 +1,212 @@
+@model UserIndexViewModel
+@{
+    ViewData["Title"] = "Kullanıcılar";
+    ViewData["Subtitle"] = "Hesap durumları ve roller";
+    var allRoles = ViewBag.AllRoles as List<string> ?? new List<string>();
+}
+
+<div class="panel mb-3">
+    <form method="get" class="panel-body row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small text-secondary">Ara</label>
+            <input type="search" name="search" value="@Model.Search" class="form-control" placeholder="Ad soyad veya e-posta..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-secondary">Rol</label>
+            <select name="role" class="form-select">
+                <option value="">Tümü</option>
+                @foreach (var r in allRoles)
+                {
+                    if (Model.Role == r)
+                    {
+                        <option value="@r" selected>@UserRoles.DisplayName(r)</option>
+                    }
+                    else
+                    {
+                        <option value="@r">@UserRoles.DisplayName(r)</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-dark flex-grow-1" type="submit"><i class="bi bi-funnel"></i> Filtrele</button>
+            <a asp-action="Index" class="btn btn-light"><i class="bi bi-x-lg"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="panel" id="userPage">
+    <div class="panel-header">
+        <h2>@Model.Users.Count kullanıcı</h2>
+        <a asp-controller="Role" asp-action="Index" class="btn btn-sm btn-light"><i class="bi bi-shield-lock"></i> Rolleri Yönet</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Kullanıcı</th>
+                    <th>Roller</th>
+                    <th class="text-center">Anket</th>
+                    <th class="text-center">Yanıt</th>
+                    <th>Son Giriş</th>
+                    <th>Aktif</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model.Users)
+                {
+                    var isMe = u.Id == Model.CurrentUserId;
+                    <tr data-id="@u.Id">
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="avatar">@u.FullName.Substring(0, 1).ToUpper()</span>
+                                <div>
+                                    <div class="fw-semibold js-name">@u.FullName @if (isMe) { <span class="badge text-bg-primary">Siz</span> }</div>
+                                    <div class="small text-secondary">@u.Email</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="js-roles">
+                            @foreach (var r in u.Roles)
+                            {
+                                <span class="badge text-bg-light border">@UserRoles.DisplayName(r)</span>
+                            }
+                        </td>
+                        <td class="text-center">@u.SurveyCount</td>
+                        <td class="text-center">@u.ResponseCount</td>
+                        <td class="small">@(u.LastLoginAt?.ToString("dd.MM.yyyy HH:mm") ?? "—")</td>
+                        <td>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input js-toggle" type="checkbox" role="switch" checked="@u.IsActive" disabled="@isMe" />
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-light js-edit-roles" title="Rolleri düzenle"><i class="bi bi-shield-lock"></i></button>
+                            @if (!isMe)
+                            {
+                                <button class="btn btn-sm btn-light text-danger js-delete" title="Sil"><i class="bi bi-trash"></i></button>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Users.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-secondary py-5">Kullanıcı bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Rol atama penceresi (içi AJAX ile doldurulur) -->
+<div class="modal fade" id="roleModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Rolleri Düzenle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-secondary mb-2" id="roleModalUser"></p>
+                <div id="roleCheckboxes"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary" id="btnSaveRoles">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ============ KULLANICI YÖNETİMİ – AJAX İŞLEMLERİ ============
+        // Controller: Areas/Admin/Controllers/UserController.cs
+        $(function () {
+            const roleModal = new bootstrap.Modal('#roleModal');
+            let editingUserId = 0;
+
+            // 1) AKTİF / PASİF  →  UserController.ToggleActive(id)
+            $('#userPage').on('change', '.js-toggle', function () {
+                const $switch = $(this);
+                $.ajax({
+                    url: '@Url.Action("ToggleActive", "User")',
+                    type: 'POST',
+                    data: { id: $switch.closest('tr').data('id') },
+                    success: function (res) {
+                        if (!handleResult(res)) $switch.prop('checked', !$switch.is(':checked'));
+                    },
+                    error: function () {
+                        $switch.prop('checked', !$switch.is(':checked'));
+                    }
+                });
+            });
+
+            // 2) ROLLERİ GETİR  →  UserController.GetRoles(id)
+            $('#userPage').on('click', '.js-edit-roles', function () {
+                editingUserId = $(this).closest('tr').data('id');
+
+                $.ajax({
+                    url: '@Url.Action("GetRoles", "User")',
+                    type: 'GET',
+                    data: { id: editingUserId },
+                    dataType: 'json',
+                    success: function (res) {
+                        if (!res.success) return handleResult(res);
+
+                        $('#roleModalUser').text(res.data.fullName);
+                        let html = '';
+                        res.data.roles.forEach(function (r) {
+                            html += `
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" value="${escapeHtml(r.name)}" id="role_${escapeHtml(r.name)}" ${r.selected ? 'checked' : ''}>
+                                    <label class="form-check-label" for="role_${escapeHtml(r.name)}">${escapeHtml(r.displayName)}</label>
+                                </div>`;
+                        });
+                        $('#roleCheckboxes').html(html);
+                        roleModal.show();
+                    }
+                });
+            });
+
+            // 3) ROLLERİ KAYDET  →  UserController.UpdateRoles(id, roles)
+            $('#btnSaveRoles').on('click', function () {
+                const roles = $('#roleCheckboxes input:checked').map(function () { return this.value; }).get();
+
+                $.ajax({
+                    url: '@Url.Action("UpdateRoles", "User")',
+                    type: 'POST',
+                    data: { id: editingUserId, roles: roles },
+                    traditional: true,                 // roles=Admin&roles=User şeklinde gönder
+                    success: function (res) {
+                        if (!handleResult(res)) return;
+                        roleModal.hide();
+
+                        // tablodaki rol rozetlerini güncelle
+                        const badges = res.data.roles.map(function (r) {
+                            return '<span class="badge text-bg-light border">' + escapeHtml(r) + '</span>';
+                        }).join(' ');
+                        $('#userPage tr[data-id="' + editingUserId + '"] .js-roles').html(badges);
+                    }
+                });
+            });
+
+            // 4) SİL  →  UserController.Delete(id)
+            $('#userPage').on('click', '.js-delete', function () {
+                const $row = $(this).closest('tr');
+                const name = $row.find('.js-name').text().trim();
+                if (!confirm('"' + name + '" kullanıcısı ve oluşturduğu tüm anketler silinecek. Emin misiniz?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "User")',
+                    type: 'POST',
+                    data: { id: $row.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) $row.fadeOut(300, function () { $row.remove(); });
+                    }
+                });
+            });
+        });
+    </script>
+}

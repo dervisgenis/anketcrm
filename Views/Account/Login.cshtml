@@ -1,0 +1,63 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="auth-card">
+                <div class="text-center mb-4">
+                    <span class="brand-mark brand-mark-lg"><i class="bi bi-ui-checks"></i></span>
+                    <h2 class="fw-bold mt-3 mb-1">Tekrar hoş geldiniz</h2>
+                    <p class="text-secondary">Anketlerinize erişmek için giriş yapın</p>
+                </div>
+
+                <form asp-action="Login" method="post" novalidate>
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input asp-for="Email" class="form-control" placeholder="ornek@mail.com" autofocus />
+                        </div>
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                            <input asp-for="Password" class="form-control" placeholder="••••••" />
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2">Giriş Yap</button>
+                </form>
+
+                <p class="text-center text-secondary mt-4 mb-0">
+                    Hesabınız yok mu? <a asp-action="Register" class="fw-semibold">Ücretsiz üye olun</a>
+                </p>
+            </div>
+
+            <div class="demo-box mt-3 small">
+                <strong><i class="bi bi-info-circle"></i> Demo hesaplar</strong><br />
+                Yönetici: <code>admin@@anketportali.com</code> / <code>Admin123!</code><br />
+                Moderatör: <code>moderator@@anketportali.com</code> / <code>Mod123!</code><br />
+                Üye: <code>uye@@anketportali.com</code> / <code>Uye123!</code>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,27 @@
+@model Survey
+@{
+    ViewData["Title"] = "Teşekkürler";
+}
+
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="auth-card text-center">
+                <i class="bi bi-check-circle-fill text-success" style="font-size:4rem"></i>
+                <h1 class="fw-bold mt-3">Teşekkürler!</h1>
+                <p class="lead text-secondary">"@Model.Title" anketine verdiğiniz yanıtlar kaydedildi.</p>
+                <div class="d-flex justify-content-center gap-2 flex-wrap mt-4">
+                    <a asp-action="Index" class="btn btn-primary">Diğer Anketler</a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a asp-controller="MySurvey" asp-action="Create" class="btn btn-outline-primary">Kendi Anketini Oluştur</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary">Üye Ol, Anket Oluştur</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

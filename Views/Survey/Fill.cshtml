@@ -1,0 +1,107 @@
+@model SurveyFillViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+
+            <!-- Anket başlığı -->
+            <div class="mb-4">
+                <span class="badge rounded-pill text-bg-light border mb-2">@Model.CategoryName</span>
+                <h1 class="fw-bold">@Model.Title</h1>
+                @if (!string.IsNullOrEmpty(Model.Description))
+                {
+                    <p class="lead text-secondary">@Model.Description</p>
+                }
+                <div class="small text-secondary">
+                    <i class="bi bi-person"></i> @Model.OwnerName
+                    · <i class="bi bi-question-circle"></i> @Model.Questions.Count soru
+                    @if (Model.EndDate.HasValue)
+                    {
+                        <span>· <i class="bi bi-calendar-event"></i> Son gün: @Model.EndDate.Value.ToString("dd.MM.yyyy")</span>
+                    }
+                </div>
+            </div>
+
+            @if (Model.ClosedReason != null)
+            {
+                <!-- Anket yanıt kabul etmiyor -->
+                <div class="auth-card text-center">
+                    <i class="bi bi-lock text-secondary" style="font-size:3rem"></i>
+                    <p class="lead mt-3">@Model.ClosedReason</p>
+                    <a asp-action="Index" class="btn btn-primary">Diğer Anketlere Göz At</a>
+                </div>
+            }
+            else
+            {
+                if (ViewBag.FormError is string formError)
+                {
+                    <div class="alert alert-danger"><i class="bi bi-exclamation-circle"></i> @formError</div>
+                }
+
+                <form asp-action="Fill" asp-route-id="@Model.SurveyId" method="post">
+                    @for (int i = 0; i < Model.Questions.Count; i++)
+                    {
+                        var q = Model.Questions[i];
+                        <div class="fill-question @(q.Error != null ? "has-error" : "")">
+                            <input type="hidden" name="Questions[@i].Id" value="@q.Id" />
+
+                            <div class="d-flex gap-2 mb-3">
+                                <span class="question-no">@q.OrderNo</span>
+                                <div>
+                                    <div class="fw-semibold">
+                                        @q.Text
+                                        @if (q.IsRequired)
+                                        {
+                                            <span class="text-danger">*</span>
+                                        }
+                                    </div>
+                                    <div class="small text-secondary">
+                                        @(q.Type == QuestionType.MultipleChoice ? "Birden fazla seçebilirsiniz" : q.Type == QuestionType.SingleChoice ? "Bir seçenek seçin" : "Cevabınızı yazın")
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (q.Type == QuestionType.SingleChoice)
+                            {
+                                foreach (var o in q.Options)
+                                {
+                                    <label class="fill-option">
+                                        <input type="radio" class="form-check-input" name="Questions[@i].SelectedOptionId" value="@o.Id" checked="@(q.SelectedOptionId == o.Id)" />
+                                        <span>@o.Text</span>
+                                    </label>
+                                }
+                            }
+                            else if (q.Type == QuestionType.MultipleChoice)
+                            {
+                                foreach (var o in q.Options)
+                                {
+                                    <label class="fill-option">
+                                        <input type="checkbox" class="form-check-input" name="Questions[@i].SelectedOptionIds" value="@o.Id" checked="@q.SelectedOptionIds.Contains(o.Id)" />
+                                        <span>@o.Text</span>
+                                    </label>
+                                }
+                            }
+                            else
+                            {
+                                <textarea class="form-control" name="Questions[@i].TextAnswer" rows="4" maxlength="2000" placeholder="Cevabınız...">@q.TextAnswer</textarea>
+                            }
+
+                            @if (q.Error != null)
+                            {
+                                <div class="text-danger small mt-2"><i class="bi bi-exclamation-circle"></i> @q.Error</div>
+                            }
+                        </div>
+                    }
+
+                    <div class="d-flex justify-content-between align-items-center mt-4">
+                        <span class="small text-secondary"><span class="text-danger">*</span> zorunlu sorular</span>
+                        <button type="submit" class="btn btn-primary btn-lg px-5">Gönder <i class="bi bi-send"></i></button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</section>

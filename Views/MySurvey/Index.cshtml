@@ -1,0 +1,119 @@
+@model List<SurveyListItemViewModel>
+@{
+    ViewData["Title"] = "Anketlerim";
+}
+
+<section class="page-header">
+    <div class="container d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <h1 class="fw-bold mb-1">Anketlerim</h1>
+            <p class="text-secondary mb-0">Oluşturduğunuz anketleri yönetin, bağlantısını paylaşın, sonuçlarını izleyin.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Yeni Anket</a>
+    </div>
+</section>
+
+<section class="container pb-5">
+    @if (!Model.Any())
+    {
+        <div class="auth-card text-center">
+            <i class="bi bi-clipboard-plus text-secondary" style="font-size:3rem"></i>
+            <p class="lead mt-3">Henüz bir anket oluşturmadınız.</p>
+            <a asp-action="Create" class="btn btn-primary">İlk Anketini Oluştur</a>
+        </div>
+    }
+    else
+    {
+        <div class="panel" id="mySurveyPage">
+            <div class="table-responsive">
+                <table class="table admin-table mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Anket</th>
+                            <th class="text-center">Soru</th>
+                            <th class="text-center">Yanıt</th>
+                            <th>Bitiş</th>
+                            <th>Yayında</th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            <tr data-id="@s.Id" data-link="@Url.Action("Fill", "Survey", new { id = s.Id }, Context.Request.Scheme)">
+                                <td style="min-width:240px">
+                                    <div class="fw-semibold js-title">@s.Title</div>
+                                    <div class="small text-secondary">@s.CategoryName · @s.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                </td>
+                                <td class="text-center">@s.QuestionCount</td>
+                                <td class="text-center">@s.ResponseCount</td>
+                                <td class="small">@(s.EndDate?.ToString("dd.MM.yyyy") ?? "Süresiz")</td>
+                                <td>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input js-toggle" type="checkbox" role="switch" checked="@s.IsActive" />
+                                    </div>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-sm btn-light js-copy" title="Paylaşım bağlantısını kopyala"><i class="bi bi-link-45deg"></i></button>
+                                    <a asp-action="Questions" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Sorular"><i class="bi bi-list-ol"></i></a>
+                                    <a asp-action="Results" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Sonuçlar"><i class="bi bi-bar-chart"></i></a>
+                                    <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                                    <button class="btn btn-sm btn-light text-danger js-delete" title="Sil"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        // ============ ANKETLERİM – AJAX İŞLEMLERİ ============
+        // Controller: Controllers/MySurveyController.cs
+        $(function () {
+
+            // 1) YAYIN DURUMU  →  MySurveyController.ToggleActive(id)
+            $('#mySurveyPage').on('change', '.js-toggle', function () {
+                const $switch = $(this);
+                $.ajax({
+                    url: '@Url.Action("ToggleActive", "MySurvey")',
+                    type: 'POST',
+                    data: { id: $switch.closest('tr').data('id') },
+                    success: function (res) {
+                        if (!handleResult(res)) $switch.prop('checked', !$switch.is(':checked'));
+                    },
+                    error: function () {
+                        $switch.prop('checked', !$switch.is(':checked'));
+                    }
+                });
+            });
+
+            // 2) SİL  →  MySurveyController.Delete(id)
+            $('#mySurveyPage').on('click', '.js-delete', function () {
+                const $row = $(this).closest('tr');
+                const title = $row.find('.js-title').text();
+                if (!confirm('"' + title + '" anketi, tüm soruları ve yanıtlarıyla birlikte silinecek. Emin misiniz?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "MySurvey")',
+                    type: 'POST',
+                    data: { id: $row.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) $row.fadeOut(300, function () { $row.remove(); });
+                    }
+                });
+            });
+
+            // Paylaşım bağlantısını panoya kopyala (sunucuya gitmez)
+            $('#mySurveyPage').on('click', '.js-copy', function () {
+                const link = $(this).closest('tr').data('link');
+                navigator.clipboard.writeText(link)
+                    .then(function () { showToast('Bağlantı kopyalandı: ' + link); })
+                    .catch(function () { prompt('Bağlantıyı kopyalayın:', link); });
+            });
+        });
+    </script>
+}

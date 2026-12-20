@@ -1,0 +1,59 @@
+@model SurveyBrowseViewModel
+@{
+    ViewData["Title"] = "Anketler";
+}
+
+<section class="page-header">
+    <div class="container">
+        <h1 class="fw-bold mb-1">Anketler</h1>
+        <p class="text-secondary mb-4">Yayındaki anketlere katıl, fikrini paylaş.</p>
+
+        <form method="get" class="row g-2">
+            <div class="col-md-6">
+                <input type="search" name="search" value="@Model.Search" class="form-control form-control-lg" placeholder="Anket ara..." />
+            </div>
+            <div class="col-md-4">
+                <select name="categoryId" class="form-select form-select-lg">
+                    <option value="">Tüm kategoriler</option>
+                    @foreach (var c in Model.Categories)
+                    {
+                        if (Model.CategoryId == c.Id)
+                        {
+                            <option value="@c.Id" selected>@c.Name</option>
+                        }
+                        else
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-search"></i> Ara</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="container pb-5">
+    <p class="text-secondary small">@Model.Surveys.Count anket bulundu</p>
+
+    @if (!Model.Surveys.Any())
+    {
+        <div class="text-center text-secondary py-5 border rounded-4 bg-white">
+            <i class="bi bi-search fs-1"></i>
+            <p class="mt-2 mb-0">Aramanıza uygun anket bulunamadı.</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var s in Model.Surveys)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <partial name="_SurveyCard" model="s" />
+                </div>
+            }
+        </div>
+    }
+</section>

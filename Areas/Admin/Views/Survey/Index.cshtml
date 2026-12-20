@@ -1,0 +1,145 @@
+@model SurveyIndexViewModel
+@{
+    ViewData["Title"] = "Anketler";
+    ViewData["Subtitle"] = "Sistemdeki tüm anketleri yönetin";
+}
+
+<div class="panel mb-3">
+    <form method="get" class="panel-body row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small text-secondary">Ara</label>
+            <input type="search" name="search" value="@Model.Search" class="form-control" placeholder="Başlık veya açıklama..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-secondary">Kategori</label>
+            <select name="categoryId" class="form-select" asp-items="Model.Categories">
+                <option value="">Tümü</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-secondary">Durum</label>
+            <select name="status" class="form-select">
+                @foreach (var (val, text) in new[] { ("", "Tümü"), ("active", "Yayında"), ("passive", "Taslak") })
+                {
+                    if ((Model.Status ?? "") == val)
+                    {
+                        <option value="@val" selected>@text</option>
+                    }
+                    else
+                    {
+                        <option value="@val">@text</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-dark flex-grow-1" type="submit"><i class="bi bi-funnel"></i> Filtrele</button>
+            <a asp-action="Index" class="btn btn-light" title="Temizle"><i class="bi bi-x-lg"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="panel" id="surveyPage">
+    <div class="panel-header">
+        <h2>@Model.Surveys.Count anket listeleniyor</h2>
+        <a asp-action="Create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Yeni Anket</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table admin-table mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Anket</th>
+                    <th>Kategori</th>
+                    <th class="text-center">Soru</th>
+                    <th class="text-center">Yanıt</th>
+                    <th>Bitiş</th>
+                    <th>Yayında</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Surveys)
+                {
+                    <tr data-id="@s.Id">
+                        <td style="min-width:240px">
+                            <div class="fw-semibold js-title">@s.Title</div>
+                            <div class="small text-secondary">@s.OwnerName · @s.CreatedAt.ToString("dd.MM.yyyy")</div>
+                        </td>
+                        <td><span class="badge text-bg-light border">@s.CategoryName</span></td>
+                        <td class="text-center">@s.QuestionCount</td>
+                        <td class="text-center">@s.ResponseCount</td>
+                        <td class="small">
+                            @if (s.EndDate.HasValue)
+                            {
+                                <span class="@(s.EndDate.Value.Date < DateTime.Today ? "text-danger" : "")">@s.EndDate.Value.ToString("dd.MM.yyyy")</span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">Süresiz</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input js-toggle" type="checkbox" role="switch" checked="@s.IsActive" />
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Questions" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Sorular"><i class="bi bi-list-ol"></i></a>
+                            <a asp-action="Results" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Sonuçlar"><i class="bi bi-bar-chart"></i></a>
+                            <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-sm btn-light" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                            <button class="btn btn-sm btn-light text-danger js-delete" title="Sil"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Surveys.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-secondary py-5">Kriterlere uygun anket bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ============ ANKET LİSTESİ – AJAX İŞLEMLERİ ============
+        // Controller: Areas/Admin/Controllers/SurveyController.cs
+        $(function () {
+
+            // 1) YAYIN DURUMU  →  SurveyController.ToggleActive(id)
+            $('#surveyPage').on('change', '.js-toggle', function () {
+                const $switch = $(this);
+                const id = $switch.closest('tr').data('id');
+
+                $.ajax({
+                    url: '@Url.Action("ToggleActive", "Survey")',
+                    type: 'POST',
+                    data: { id: id },
+                    success: function (res) {
+                        // işlem başarısızsa anahtarı eski haline getir
+                        if (!handleResult(res)) $switch.prop('checked', !$switch.is(':checked'));
+                    },
+                    error: function () {
+                        $switch.prop('checked', !$switch.is(':checked'));
+                    }
+                });
+            });
+
+            // 2) SİL  →  SurveyController.Delete(id)
+            $('#surveyPage').on('click', '.js-delete', function () {
+                const $row = $(this).closest('tr');
+                const title = $row.find('.js-title').text();
+                if (!confirm('"' + title + '" anketi, tüm soruları ve yanıtlarıyla birlikte silinecek. Emin misiniz?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "Survey")',
+                    type: 'POST',
+                    data: { id: $row.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) $row.fadeOut(300, function () { $row.remove(); });
+                    }
+                });
+            });
+        });
+    </script>
+}

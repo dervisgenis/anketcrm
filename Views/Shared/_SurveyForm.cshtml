@@ -1,0 +1,52 @@
+@model SurveyFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="panel">
+            <div class="panel-header"><h2>Temel Bilgiler</h2></div>
+            <div class="panel-body">
+                <div class="mb-3">
+                    <label asp-for="Title" class="form-label"></label>
+                    <input asp-for="Title" class="form-control form-control-lg" placeholder="Örn: Müşteri Memnuniyet Anketi 2026" />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+                <div class="mb-0">
+                    <label asp-for="Description" class="form-label"></label>
+                    <textarea asp-for="Description" class="form-control" rows="5" placeholder="Katılımcılara anketin amacını kısaca anlatın..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel">
+            <div class="panel-header"><h2>Ayarlar</h2></div>
+            <div class="panel-body">
+                <div class="mb-3">
+                    <label asp-for="CategoryId" class="form-label"></label>
+                    <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                        <option value="">Kategori seçiniz</option>
+                    </select>
+                    <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" class="form-control" />
+                    <div class="form-text">Boş bırakılırsa süresiz yayında kalır.</div>
+                    <span asp-validation-for="EndDate" class="text-danger small"></span>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input asp-for="IsActive" class="form-check-input" role="switch" />
+                    <label asp-for="IsActive" class="form-check-label"></label>
+                </div>
+                <div class="form-check form-switch">
+                    <input asp-for="AllowAnonymous" class="form-check-input" role="switch" />
+                    <label asp-for="AllowAnonymous" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

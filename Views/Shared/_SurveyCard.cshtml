@@ -1,0 +1,22 @@
+@model SurveyListItemViewModel
+@* Anket kartı (Ana Sayfa ve Anketler sayfasında kullanılır) *@
+
+<div class="survey-card h-100">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="badge rounded-pill text-bg-light border">@Model.CategoryName</span>
+        @if (Model.EndDate.HasValue)
+        {
+            <span class="small text-secondary"><i class="bi bi-calendar-event"></i> @Model.EndDate.Value.ToString("dd.MM.yyyy")</span>
+        }
+    </div>
+    <h5 class="fw-bold">@Model.Title</h5>
+    <p class="text-secondary small flex-grow-1">@(Model.Description ?? "Açıklama eklenmemiş.")</p>
+    <div class="d-flex justify-content-between small text-secondary border-top pt-3 mb-3">
+        <span><i class="bi bi-question-circle"></i> @Model.QuestionCount soru</span>
+        <span><i class="bi bi-people"></i> @Model.ResponseCount yanıt</span>
+        <span><i class="bi bi-person"></i> @Model.OwnerName</span>
+    </div>
+    <a asp-area="" asp-controller="Survey" asp-action="Fill" asp-route-id="@Model.Id" class="btn btn-outline-primary w-100">
+        Ankete Katıl <i class="bi bi-arrow-right"></i>
+    </a>
+</div>

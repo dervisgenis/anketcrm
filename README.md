@@ -1,12 +1,14 @@
 # AnketPortalı – Anket Hazırlama Portalı
 
-İnternet Programcılığı I dersi proje ödevi (**Ara Sınav aşaması**).
-Kullanıcıların hesap oluşturup anket hazırlayabildiği, yöneticinin tüm sistemi bir panelden kontrol ettiği web uygulaması.
+İnternet Programcılığı I dersi proje ödevi (**Final aşaması**).
+Kullanıcıların üye olup anket hazırlayabildiği, anketleri doldurabildiği; yöneticinin tüm sistemi bir panelden canlı olarak izlediği web uygulaması.
 
 | Teknoloji | Sürüm |
 |---|---|
 | ASP.NET Core MVC | **.NET 9.0** |
 | Entity Framework Core (SQL Server, Code-First) | 9.0 |
+| ASP.NET Core Identity (üyelik + roller) | 9.0 |
+| SignalR (yönetim panelinde canlı bildirim) | 9.0 sunucu / 8.0 JS istemcisi |
 | Bootstrap / Bootstrap Icons | 5.3 / 1.11 |
 | jQuery (AJAX) | 3.7 |
 | Chart.js (panel grafikleri) | 4.4 |
@@ -22,7 +24,7 @@ Kullanıcıların hesap oluşturup anket hazırlayabildiği, yöneticinin tüm s
 - **SQL Server LocalDB** (Visual Studio ile birlikte gelir) veya SQL Server Express
 
 ### Adımlar
-1. `AnketPortali.sln` dosyasını Visual Studio ile açın. NuGet paketleri otomatik yüklenir.
+1. `Internet-1.sln` dosyasını Visual Studio ile açın. NuGet paketleri otomatik yüklenir.
 2. Gerekirse `appsettings.json` içindeki bağlantı cümlesini kendi SQL Server'ınıza göre düzenleyin:
    ```json
    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=AnketPortaliDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
@@ -35,43 +37,65 @@ Kullanıcıların hesap oluşturup anket hazırlayabildiği, yöneticinin tüm s
    ```
    (Komut satırından: `dotnet tool install --global dotnet-ef` sonra
    `dotnet ef migrations add InitialCreate` ve `dotnet ef database update`)
-4. **F5** ile çalıştırın. Uygulama açılışta bekleyen migration'ları uygular ve örnek verileri ekler.
+4. **F5** ile çalıştırın. Uygulama açılışta bekleyen migration'ları uygular; rolleri, giriş hesaplarını ve örnek verileri ekler.
+
+### Ara sınav veritabanından geçiş (Identity)
+Final aşamasında kullanıcı tablosu ASP.NET Identity'nin `AspNetUsers` tablosuna taşındı. Ara sınav sürümünde oluşturulmuş eski veritabanı bu yapıyla uyumlu değildir; bir kez sıfırlayın:
+```powershell
+Drop-Database            # "A" ile onaylayın
+```
+Ardından projedeki **`Migrations` klasörünü silin** ve 3. adımdaki iki komutu yeniden çalıştırın.
 
 ### Demo hesaplar
 | Rol | E-posta | Şifre |
 |---|---|---|
 | Yönetici | `admin@anketportali.com` | `Admin123!` |
+| Moderatör | `moderator@anketportali.com` | `Mod123!` |
 | Üye | `uye@anketportali.com` | `Uye123!` |
+
+Bu hesaplar `Program.cs` dosyasının başındaki `seedAccounts` listesinde tanımlıdır. Uygulama açılışta listedeki hesapları (veritabanında yoksa) Identity ile oluşturur ve geliştirme ortamında giriş bilgilerini konsola yazar.
 
 Yönetim paneli: `/Admin`
 
 ---
 
-## Ara Sınav İş Paketleri ve Karşılıkları
+## İş Paketleri ve Karşılıkları
 
+### Ara sınav
 | İş paketi | Projede nerede? |
 |---|---|
-| Veritabanının tasarımı | 7 tablo: `Users`, `Categories`, `Surveys`, `Questions`, `QuestionOptions`, `SurveyResponses`, `Answers` (şema aşağıda) |
+| Veritabanının tasarımı | 7 uygulama tablosu: `Categories`, `Surveys`, `Questions`, `QuestionOptions`, `SurveyResponses`, `Answers` + kullanıcılar (`AspNetUsers`). Identity tabloları: `AspNetRoles`, `AspNetUserRoles` vb. |
 | Model ve ViewModel'lerin oluşturulması | `Models/Entities/*`, `ViewModels/*` |
-| Veritabanı bağlantısı ve Migration işlemleri | `Data/AppDbContext.cs` (Fluent API, ilişkiler, `HasData` ile kategori seed), `Program.cs`, `Data/DbSeeder.cs` (`MigrateAsync`) |
-| Repository yapısının oluşturulması | `Repositories/IRepository.cs`, `Repository.cs` (generic) + `UserRepository`, `SurveyRepository`, `QuestionRepository` (özel sorgular) |
-| Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml`, `wwwroot/css/admin.css` (sol menü, üst bar, mobil uyumlu) |
-| Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (`AddCookie`), `Controllers/AccountController.cs` (Login/Register/Logout), `AdminBaseController` üzerinde `[Authorize(Roles = "Admin")]`, PBKDF2 şifre hash'i (`Helpers/PasswordHelper.cs`) |
-| Yönetici sayfalarının kodlanması | Gösterge Paneli, Anketler (liste/filtre/ekle/düzenle/sil), Soru Yönetimi, Anket Sonuçları, Kategoriler, Kullanıcılar |
-| En az bir bölümde AJAX kullanımı | **Kategoriler** (tam CRUD AJAX + modal), **Soru Yönetimi** (soru/seçenek ekle-sil, partial view yükleme), **Anketler** (yayın durumu, silme), **Kullanıcılar** (aktif/pasif, rol, silme) – `wwwroot/js/admin/*.js` |
+| Veritabanı bağlantısı ve Migration işlemleri | `Data/AppDbContext.cs` (`IdentityDbContext`, Fluent API, `HasData` ile kategori seed), `Program.cs`, `Data/DbSeeder.cs` (`MigrateAsync`) |
+| Repository yapısının oluşturulması | Her tablo için bir interface + bir sınıf: `UserRepository`, `CategoryRepository`, `SurveyRepository`, `QuestionRepository`, `QuestionOptionRepository`, `SurveyResponseRepository`, `AnswerRepository`. Hepsi ortak CRUD'u `IRepository<T>` / `Repository<T>` tabanından alır; `Program.cs`'te tek tek kayıtlıdır |
+| Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml`, `wwwroot/css/admin.css` |
+| Cookie bazlı oturum açma ve yetkilendirme | Identity oturumu cookie'de tutar: `Program.cs` → `ConfigureApplicationCookie` (giriş/erişim sayfaları, süre, `HttpOnly`). `[Authorize(Roles = ...)]` ile yetkilendirme |
+| Yönetici sayfalarının kodlanması | Gösterge Paneli, Anketler, Soru Yönetimi, Anket Sonuçları, Kategoriler, Kullanıcılar, Roller |
+| En az bir bölümde AJAX kullanımı | Kategoriler, Soru Yönetimi, Anketler, Kullanıcılar, Roller ve kullanıcı tarafında Anketlerim. İstekler (`$.ajax`) ilgili view'ın `Scripts` bölümünde, cevap veren metotlar controller'da `[AJAX]` açıklamasıyla işaretli |
 | Kodların GitHub'a yüklenmesi | Aşağıdaki adımlar |
+
+### Final
+| İş paketi | Projede nerede? |
+|---|---|
+| Kullanıcı arayüzünün tasarımı | `Views/Shared/_Layout.cshtml` (menü, kullanıcı menüsü), `wwwroot/css/site.css`, ortak parçalar: `_SurveyCard`, `_SurveyForm`, `_QuestionList`, `_SurveyResults` |
+| Kullanıcı sayfalarının kodlanması | **Anketler** (arama + kategori filtresi), **Anket Doldurma** (tek/çoklu seçim, açık uçlu, zorunlu soru kontrolü, tekrar yanıt engeli), **Anketlerim** (oluştur, düzenle, sorular, sonuçlar, paylaşım bağlantısı), **Profil** ve **Şifre Değiştir**. Controller'lar: `SurveyController`, `MySurveyController`, `AccountController` |
+| Yönetici panelinde SignalR kullanımı | `Hubs/AdminHub.cs` (`/hubs/admin`). Yeni yanıt, yeni üye ve yeni anket bildirimleri; gösterge panelinde sayaçlar, bugünün grafiği ve "Son Yanıtlar" listesi sayfa yenilenmeden güncellenir; üst çubukta bağlantı durumu ve çevrimiçi yönetici sayısı. İstemci kodu: `_AdminLayout.cshtml` ve `Areas/Admin/Views/Home/Index.cshtml` |
+| ASP.NET Identity üyelik sisteminin kurulumu | `User : IdentityUser<int>`, `AppDbContext : IdentityDbContext`, `Program.cs` → `AddIdentity` (şifre kuralları, benzersiz e-posta, 5 hatalı girişte kilit), `UserManager` / `SignInManager` ile giriş-kayıt (`AccountController`), Türkçe hata mesajları (`Helpers/TurkishIdentityErrorDescriber.cs`), ad soyad claim'i (`Helpers/AppClaimsPrincipalFactory.cs`) |
+| Rol (yetki) yönetimi | Roller: **Admin** (tüm panel), **Moderator** (panel; kullanıcı ve rol sayfaları hariç), **User** (site). `Areas/Admin/Controllers/RoleController.cs` (rol ekle/sil), `UserController` (kullanıcıya çoklu rol atama penceresi), `RoleManager` ile |
+| Kodların GitHub'da güncellenmesi | Aşağıdaki adımlar |
 
 ### Veritabanı şeması
 
 ```
-Users (1) ──< Surveys (N) >── (1) Categories
-                 │
-                 ├──< Questions ──< QuestionOptions
-                 │        │               │
-                 └──< SurveyResponses     │
-                          │               │
-                          └──< Answers >──┘   (Answer → Question, Answer → Option)
-Users (1) ──< SurveyResponses (anonim yanıtlarda UserId = NULL)
+AspNetUsers (1) ──< Surveys (N) >── (1) Categories
+      │                 │
+      │                 ├──< Questions ──< QuestionOptions
+      │                 │        │               │
+      │                 └──< SurveyResponses     │
+      │                          │               │
+      │                          └──< Answers >──┘   (Answer → Question, Answer → Option)
+      ├──< SurveyResponses (anonim yanıtlarda UserId = NULL)
+      └──< AspNetUserRoles >── AspNetRoles
 ```
 
 - Soru tipleri: Tek Seçim, Çoklu Seçim, Açık Uçlu.
@@ -83,38 +107,44 @@ Users (1) ──< SurveyResponses (anonim yanıtlarda UserId = NULL)
 ## Klasör Yapısı
 
 ```
-AnketPortali/
-├── Areas/Admin/            Yönetim paneli (controller + view)
-├── Controllers/            Genel arayüz: Home, Account
-├── Data/                   AppDbContext, DbSeeder
-├── Helpers/                Şifre hash, claim/enum yardımcıları
-├── Models/Entities/        Veritabanı tabloları
-├── Repositories/           Generic + özel repository'ler
-├── ViewModels/             Form ve liste modelleri
-├── Views/                  Genel arayüz görünümleri
-└── wwwroot/                css, js (AJAX betikleri)
+Internet-1/
+├── Internet-1.sln
+└── Internet-1/
+    ├── Areas/Admin/
+    │   ├── Controllers/        Yönetim paneli controller'ları (AdminBaseController'dan türer)
+    │   └── Views/              Yönetim paneli sayfaları
+    ├── Controllers/            Genel arayüz: Home, Account, Survey (doldurma), MySurvey (Anketlerim), BaseController
+    ├── Data/                   AppDbContext, DbSeeder
+    ├── Helpers/                Eşleme (MappingExtensions), rapor oluşturucu, claim/Identity yardımcıları
+    ├── Hubs/                   SignalR hub'ı (AdminHub)
+    ├── Models/Entities/        Veritabanı tabloları (dosya başına bir sınıf)
+    ├── Repositories/
+    │   ├── Abstract/           Interface'ler: IRepository<T> + her tablo için I…Repository
+    │   └── Concrete/           Sınıflar: Repository<T> + her tablo için …Repository
+    ├── ViewModels/             Form ve liste modelleri (dosya başına bir sınıf)
+    ├── Views/                  Genel arayüz sayfaları + ortak parçalar (Shared)
+    └── wwwroot/css/            site.css, admin.css
 ```
 
 ---
 
-## GitHub'a Yükleme
+## GitHub'a Yükleme / Güncelleme
 
+İlk yükleme:
 ```bash
 git init
 git add .
 git commit -m "Ara sınav: veritabanı, repository, cookie auth, admin paneli, AJAX"
 git branch -M main
-git remote add origin https://github.com/KULLANICI_ADINIZ/AnketPortali.git
+git remote add origin https://github.com/KULLANICI_ADINIZ/Internet-1.git
 git push -u origin main
 ```
 
-Visual Studio'dan: *Git › Create Git Repository › GitHub* seçeneği ile de yapılabilir.
+Final güncellemesi:
+```bash
+git add .
+git commit -m "Final: Identity, rol yönetimi, kullanıcı sayfaları, SignalR"
+git push
+```
 
----
-
-## Final Aşamasında Yapılacaklar
-- Kullanıcı arayüzü: "Anketlerim", anket oluşturma sihirbazı, anket doldurma ve paylaşım bağlantısı
-- Yönetici panelinde SignalR (yeni yanıtların canlı bildirimi)
-- ASP.NET Identity üyelik sistemine geçiş
-- Rol (yetki) yönetimi
-- Tanıtım videosu (YouTube)
+Visual Studio'dan: *Git › Commit or Stash* ve *Push* ile de yapılabilir.

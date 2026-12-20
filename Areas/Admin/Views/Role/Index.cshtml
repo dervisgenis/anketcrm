@@ -1,0 +1,113 @@
+@model List<RoleListItemViewModel>
+@{
+    ViewData["Title"] = "Roller";
+    ViewData["Subtitle"] = "Yetki grupları (ASP.NET Identity)";
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="panel" id="rolePage">
+            <div class="panel-header"><h2>@Model.Count rol</h2></div>
+            <div class="table-responsive">
+                <table class="table admin-table mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Rol</th>
+                            <th>Görünen Ad</th>
+                            <th class="text-center">Kullanıcı</th>
+                            <th>Tür</th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            <tr data-id="@r.Id">
+                                <td><code class="js-role-name">@r.Name</code></td>
+                                <td>@UserRoles.DisplayName(r.Name)</td>
+                                <td class="text-center">
+                                    <a asp-controller="User" asp-action="Index" asp-route-role="@r.Name" class="text-decoration-none">@r.UserCount</a>
+                                </td>
+                                <td>
+                                    @if (r.IsSystemRole)
+                                    {
+                                        <span class="badge text-bg-secondary-soft">Sistem</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-success-soft">Özel</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (!r.IsSystemRole)
+                                    {
+                                        <button class="btn btn-sm btn-light text-danger js-delete" title="Sil"><i class="bi bi-trash"></i></button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="panel mb-3">
+            <div class="panel-header"><h2><i class="bi bi-plus-circle"></i> Yeni Rol</h2></div>
+            <form class="panel-body" id="roleForm" novalidate>
+                <label class="form-label" for="roleName">Rol adı</label>
+                <input type="text" class="form-control mb-3" id="roleName" maxlength="50" placeholder="Örn: Editor" />
+                <button type="submit" class="btn btn-primary w-100">Rolü Ekle</button>
+            </form>
+        </div>
+        <div class="panel">
+            <div class="panel-body small text-secondary">
+                <p class="mb-2"><strong>Yönetici (Admin):</strong> Panelin tamamı, kullanıcılar ve roller.</p>
+                <p class="mb-2"><strong>Moderatör:</strong> Gösterge paneli, anketler ve kategoriler.</p>
+                <p class="mb-0"><strong>Üye (User):</strong> Sitede anket oluşturur ve yanıtlar; panele giremez.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ============ ROL YÖNETİMİ – AJAX İŞLEMLERİ ============
+        // Controller: Areas/Admin/Controllers/RoleController.cs
+        $(function () {
+
+            // 1) ROL EKLE  →  RoleController.Create(name)
+            $('#roleForm').on('submit', function (e) {
+                e.preventDefault();
+                const name = $('#roleName').val().trim();
+                if (!name) return;
+
+                $.ajax({
+                    url: '@Url.Action("Create", "Role")',
+                    type: 'POST',
+                    data: { name: name },
+                    success: function (res) {
+                        if (handleResult(res)) location.reload();   // listeyi yenile
+                    }
+                });
+            });
+
+            // 2) ROL SİL  →  RoleController.Delete(id)
+            $('#rolePage').on('click', '.js-delete', function () {
+                const $row = $(this).closest('tr');
+                const name = $row.find('.js-role-name').text();
+                if (!confirm('"' + name + '" rolü silinsin mi?')) return;
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "Role")',
+                    type: 'POST',
+                    data: { id: $row.data('id') },
+                    success: function (res) {
+                        if (handleResult(res)) $row.fadeOut(300, function () { $row.remove(); });
+                    }
+                });
+            });
+        });
+    </script>
+}
