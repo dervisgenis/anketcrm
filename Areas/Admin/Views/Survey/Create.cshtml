@@ -1,0 +1,17 @@
+@model SurveyFormViewModel
+@{
+    ViewData["Title"] = "Yeni Anket";
+    ViewData["Subtitle"] = "Önce anket bilgilerini girin, ardından soruları ekleyin";
+}
+
+<form asp-action="Create" method="post">
+    <partial name="_SurveyForm" model="Model" />
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+        <button type="submit" class="btn btn-primary px-4">Kaydet ve Sorulara Geç <i class="bi bi-arrow-right"></i></button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,20 @@
+@model SurveyFormViewModel
+@{
+    ViewData["Title"] = "Anketi Düzenle";
+    ViewData["Subtitle"] = Model.Title;
+}
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <partial name="_SurveyForm" model="Model" />
+    <div class="d-flex justify-content-between gap-2 mt-4">
+        <a asp-action="Questions" asp-route-id="@Model.Id" class="btn btn-outline-primary"><i class="bi bi-list-ol"></i> Soruları Yönet</a>
+        <div class="d-flex gap-2">
+            <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            <button type="submit" class="btn btn-primary px-4">Güncelle</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

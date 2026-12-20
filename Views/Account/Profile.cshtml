@@ -1,0 +1,62 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Profilim";
+}
+
+<section class="container py-5">
+    <div class="row g-4 justify-content-center">
+        <div class="col-lg-4">
+            <div class="auth-card text-center h-100">
+                <span class="brand-mark brand-mark-lg">@(Model.FullName.Length > 0 ? Model.FullName.Substring(0, 1).ToUpper() : "?")</span>
+                <h4 class="fw-bold mt-3 mb-1">@Model.FullName</h4>
+                <p class="text-secondary mb-2">@Model.Email</p>
+                <div class="mb-3">
+                    @foreach (var r in Model.Roles)
+                    {
+                        <span class="badge text-bg-light border">@UserRoles.DisplayName(r)</span>
+                    }
+                </div>
+                <div class="row text-center border-top pt-3">
+                    <div class="col">
+                        <div class="fs-4 fw-bold">@Model.SurveyCount</div>
+                        <div class="small text-secondary">Anket</div>
+                    </div>
+                    <div class="col">
+                        <div class="fs-4 fw-bold">@Model.ResponseCount</div>
+                        <div class="small text-secondary">Yanıt</div>
+                    </div>
+                </div>
+                <p class="small text-secondary mt-3 mb-0">Üyelik: @Model.CreatedAt.ToString("dd.MM.yyyy")</p>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="auth-card">
+                <h4 class="fw-bold mb-4">Profil Bilgileri</h4>
+                <form asp-action="Profile" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">E-posta</label>
+                        <input type="email" class="form-control" value="@Model.Email" disabled />
+                        <div class="form-text">E-posta adresi giriş için kullanıldığından değiştirilemez.</div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a asp-action="ChangePassword" class="btn btn-light border"><i class="bi bi-key"></i> Şifre Değiştir</a>
+                        <button type="submit" class="btn btn-primary px-4">Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
